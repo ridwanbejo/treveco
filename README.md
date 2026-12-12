@@ -37,88 +37,139 @@ Barat and Smart City Cimahi), listed in `cameras.py`.
 
 **Treveco > About Treveco** in the app shows the exact versions installed.
 
-## Install and run
+## Install
 
-Needs Python 3.9 or newer.
+You need **Python 3.9 or newer** and an internet connection. Run these in a
+terminal (Terminal on macOS).
+
+**1. Go to the app folder**
 
 ```bash
-cd traffic-counter  # the app's folder
+cd treveco
+```
+
+**2. Create a virtual environment and turn it on**
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
+```
+
+On Windows, turn it on with `.venv\Scripts\activate` instead.
+
+**3. Install the libraries**
+
+```bash
 pip install -r requirements.txt
-# ultralytics pulls in opencv-python, which clashes with Qt; keep only the headless build:
-pip uninstall -y opencv-python opencv-python-headless && pip install opencv-python-headless
+```
+
+This downloads PyTorch, which is several hundred MB, so it takes a while.
+
+**4. Keep only the headless OpenCV**
+
+```bash
+pip uninstall -y opencv-python opencv-python-headless
+pip install opencv-python-headless
+```
+
+Ultralytics installs the normal OpenCV, which clashes with Qt. This step swaps
+it for the headless build.
+
+**5. Start Treveco**
+
+```bash
 python main.py
 ```
 
-The first install downloads PyTorch (several hundred MB). The first time you
-start counting, the YOLO model `yolo11n.pt` (about 5 MB) downloads into this
-folder.
+Next time, only steps 1, 2 (the `source` line) and 5 are needed.
 
-## Using it
+## How to use Treveco
 
-The window opens maximized with three panels. Drag the dividers to resize them.
+### The window
 
-- **Left:** a search box and one button per camera. Type part of a name
-  (e.g. `bojong`) to filter the list. The dot before each name shows the
-  camera's status: green = active, red = inactive, gray = not checked yet.
-  The Source dropdown (default pelindung.bandung.go.id) picks which site's
-  cameras are listed. The app checks each camera's HLS playlist in the
-  background, one camera every half second (2-3 small requests each),
-  then waits an hour; View > Refresh CCTV Status starts a new round now (then
-  rests 5 minutes). A camera is active only when its playlist (following a master playlist to the
-  real stream) lists video, hasn't ended and is fresh: changed in the last 10
-  minutes by the server's clock, or, when the server doesn't say, its newest
-  segment downloads. A camera the app is receiving video from right now counts
-  as active with no request. The camera on screen and the chosen source are
-  checked first. Hover a camera for the reason and time of
-  the last check.
-- **Middle:** the video. While counting, moving vehicles get a box with their
-  track ID (white until counted, then blue for incoming, orange for leaving).
-  Parked vehicles get no box. A red blinking "TRACKING" badge with the session
-  time sits in the top-left corner of the picture while the camera you are
-  watching is being counted.
-- **Right, top:** traffic stats for the selected camera: incoming and leaving
-  counts per vehicle type, and a compass with counts per direction.
-- **Right, bottom:** the tracking log, with a time stamp when each moving
-  vehicle starts moving, is counted, and leaves the view. Type an ID (e.g. `12`)
-  or a vehicle type (e.g. `bus`) in the filter box to follow one object or one
-  type. Drag the divider above it to resize it.
+| Area | What it shows |
+|---|---|
+| Left | Camera list with a search box and a Source dropdown |
+| Middle | The live video |
+| Right, top | Counts: incoming and leaving per vehicle type, plus a direction compass |
+| Right, bottom | Tracking log: when each vehicle starts moving, is counted and leaves |
 
-Menus:
+Drag the dividers between areas to resize them.
 
-- **Treveco > About Treveco** (the app menu, top left on macOS) shows what
-  the app does and the versions of its key libraries (Python, Qt, OpenCV,
-  Ultralytics, PyTorch).
-- **File > View Tracking Session...** opens a saved session JSON in its own
-  large window: cards for started at, ended at and duration, then counts, direction compass and two graphs
-  (vehicles by type as bars, vehicles per minute as lines) take the left 3/4, the tracking log
-  the right 1/4 (drag the divider to resize). You can open several at once.
-- **File > Save Tracking Session...** saves the selected camera's session as
-  JSON: counts, counts by direction, one event per vehicle (time, track ID,
-  vehicle type, direction, incoming or leaving) and the full tracking log.
-- **File > Exit** (Cmd+Q / Ctrl+Q) stops everything and quits.
-- **Window > Monitor Grid** (Ctrl+G) opens a separate window with many
-  cameras at once: camera list with search and status dots on the left (1/4),
-  a grid of the online cameras on the right (3/4) with page buttons and a
-  "Per page" dropdown (1, 2, 4, 6, 9 or 12). The grid adapts its rows and
-  columns to the cameras on the page. Only cameras on the current page stream;
-  changing page or closing the window stops the rest. Click a camera in the
-  list to jump to its page.
-- **Settings > Theme > Dark Mode / Light Mode** switches the whole app,
-  including open session windows and their graphs. The choice is remembered.
-- **Settings > Tracking > YOLO Models:** the detector used when counting starts: yolo11n.pt (default), yolo26n.pt or yolo26s.pt. Bigger models are more accurate but slower; each downloads once (5-20 MB) the first time it is used. Needs ultralytics 8.4 or newer (`pip install -U ultralytics`). The choice is remembered and never changes a count already running.
-- **View > CCTV > All / Active only / Inactive only** filters the camera list,
-  together with the search box.
-- **View > CCTV List / Traffic Stats / Tracking Logs** show or hide the left
-  sidebar, the right sidebar, and the log.
-- **Tracking > Start Counting / Stop Counting** start or stop a session for the
-  selected camera. A session keeps running until you stop it, even while you
-  watch another camera, and it survives stream drops (the stream reconnects).
-  Starting again on the same camera begins a new session, so save first.
-  While tracking starts (loading the detector, waiting for video) and while it
-  stops, a small popup shows progress. It closes by itself; Cancel on the
-  start popup gives up. The popup never blocks the window, so Exit still works.
+The dot before a camera name shows its status:
+
+- 🟢 Green: active
+- 🔴 Red: offline
+- ⚪ Gray: not checked yet
+
+Hover over a camera to see when it was last checked and why.
+
+### Watch a camera
+
+1. Pick a site in the **Source** dropdown.
+2. Type part of a camera name in the search box, for example `bojong`.
+3. Click the camera. The video starts in the middle.
+
+To list only working cameras, choose **View > CCTV > Active only**.
+
+### Count vehicles
+
+1. Select a camera.
+2. Choose **Tracking > Start Counting**.
+3. Wait for the small popup to close. The first time, the YOLO model downloads (about 5 MB).
+4. A red **TRACKING** badge appears on the video. Moving vehicles get a box:
+   white until counted, then **blue** for incoming or **orange** for leaving.
+5. Choose **Tracking > Stop Counting** when you're done.
+
+Counting keeps going while you watch other cameras, so you can count several
+at once. Starting again on the same camera begins a new session, so save first.
+
+### Find one vehicle in the log
+
+1. Look at the tracking log at the bottom right.
+2. Type a track ID (for example `12`) or a type (for example `bus`) in its filter box.
+
+### Save a session
+
+1. Select the camera you counted.
+2. Choose **File > Save Tracking Session...** (Cmd+S / Ctrl+S).
+3. Pick where to save the JSON file.
+
+### Open a saved session
+
+1. Choose **File > View Tracking Session...** (Cmd+O / Ctrl+O).
+2. Pick the JSON file.
+3. A window opens with start/end time, counts, the compass, two charts and the log.
+
+You can open several sessions at once.
+
+### Watch many cameras at once
+
+1. Choose **Window > Monitor Grid** (Ctrl+G).
+2. Pick how many cameras per page (1 to 12) in **Per page**.
+3. Use the page buttons, or click a camera in the list to jump to its page.
+
+Only the cameras on the current page stream.
+
+### Change settings
+
+| To... | Choose |
+|---|---|
+| Switch light or dark mode | **Settings > Theme** |
+| Use a more accurate detector | **Settings > Tracking > YOLO Models** (yolo11n is default; yolo26n, yolo26s are bigger and slower) |
+| Hide or show a side panel or the log | **View > CCTV List / Traffic Stats / Tracking Logs** |
+| Check all cameras again now | **View > Refresh CCTV Status** (then waits 5 minutes) |
+| See app info and library versions | **Treveco > About Treveco** |
+| Quit | **File > Exit** (Cmd+Q / Ctrl+Q) |
+
+Your theme and model choices are remembered. A new model is used from the
+next counting session.
+
+### Good to know
+
+- The app checks camera status in the background, one camera every half
+  second, then rests an hour, so the camera servers aren't flooded.
+- Video runs about 40 seconds behind real time. That's normal for these streams.
 
 ## How counting works
 
@@ -136,7 +187,7 @@ Menus:
   counted, as one of 8 directions (right, diagonal up-right, up, ...).
 - **Incoming or leaving:** each camera in `CAMERAS` (in `cameras.py`) has an
   `incoming` direction `(x, y)`. Movement in that direction counts as incoming
-  and the opposite as leaving. Both cameras start with `(0, 1)`: moving down the
+  and the opposite as leaving. Every camera starts with `(0, 1)`: moving down the
   picture (toward the camera) is incoming. Use `(1, 0)` if moving right should be
   incoming, or `(1, 1)` for diagonal down-right.
 
