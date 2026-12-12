@@ -131,7 +131,7 @@ at once. Starting again on the same camera begins a new session, so save first.
 
 ### Save a session
 
-1. Select the camera you counted.
+1. Select the camera you tracked.
 2. Choose **File > Save Tracking Session...** (Cmd+S / Ctrl+S).
 3. Pick where to save the JSON file.
 
