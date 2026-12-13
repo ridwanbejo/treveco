@@ -8,6 +8,7 @@ import re
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import cv2
@@ -20,8 +21,9 @@ from PySide6.QtWidgets import (
 
 from cameras import CAMERAS, source_of
 from counter import CountingSession
+import enhance
 import theme
-from grid_view import ALL_SOURCES, DEFAULT_SOURCE, MonitorGridWindow, fill_combo
+from grid_view import ALL_SOURCES, DEFAULT_SOURCE, EnhanceBadge, MonitorGridWindow, fill_combo
 from session_view import SessionWindow
 from stats import LogPanel, SavedSession, StatsPanel
 from stream import StreamReader, check_stream
@@ -121,6 +123,10 @@ class MainWindow(QMainWindow):
                                  " padding: 4px 10px; font-weight: 700;")
         self.badge.move(12, 12)
         self.badge.hide()
+        self.enh_badge = EnhanceBadge(self.video)  # bottom-right: which enhancements are on
+        self.enh_pool = ThreadPoolExecutor(1)
+        self.enh_job = None  # Future of the frame being enhanced
+        self.enh_gen = 0     # bumped on every filter change
 
         # Right sidebar: stats on top, tracking log below, divider draggable.
         self.stats = StatsPanel()
@@ -195,6 +201,13 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _=False, n=name: self.set_model(n))
             models.addAction(action)
             model_menu.addAction(action)
+
+        enhance_menu = settings_menu.addMenu("&Enhancements")
+        for key in enhance.ORDER:  # menu order = the order the filters are applied
+            enhance.enabled[key] = theme.settings().value(f"enhance/{key}", False, type=bool)
+            action = QAction(enhance.LABELS[key], self, checkable=True, checked=enhance.enabled[key])
+            action.toggled.connect(lambda on, k=key: self.set_enhancement(k, on))
+            enhance_menu.addAction(action)
 
         tracking_menu = menu.addMenu("&Tracking")
         self.start_action = QAction("Start Counting", self, triggered=self.start_counting)
@@ -331,6 +344,12 @@ class MainWindow(QMainWindow):
                                  f"{states.count(False)} inactive · {states.count(None)} checking")
 
     def update_frame(self):
+        if self.enh_job is not None:  # a frame is being enhanced on the worker thread
+            if not self.enh_job.done():
+                return  # skip new frames meanwhile, so a slow filter never builds a backlog
+            job, self.enh_job = self.enh_job, None
+            self.draw_frame(job.result(), job.gen == self.enh_gen)
+            return
         session = self.sessions.get(self.current)
         if session and session.running and session.annotated is not None:
             source = session  # show detection boxes while counting
@@ -343,17 +362,43 @@ class MainWindow(QMainWindow):
         if frame is None or self.shown == (id(source), frame_id):
             return
         self.shown = (id(source), frame_id)
+        if any(enhance.enabled.values()):
+            # Off the UI thread, so the window (and the loading bar) stay responsive.
+            self.enh_job = self.enh_pool.submit(enhance.apply, frame)
+            self.enh_job.gen = self.enh_gen
+        else:
+            self.draw_frame(frame)
+
+    def draw_frame(self, frame, current=True):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         h, w, _ = rgb.shape
         image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888)
         pixmap = QPixmap.fromImage(image).scaled(
             self.video.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.video.setPixmap(pixmap)
-        # Keep the badge on the picture itself, not on the black bars around it.
+        # Keep the badges on the picture itself, not on the black bars around it.
         self.badge.move((self.video.width() - pixmap.width()) // 2 + 12,
                         (self.video.height() - pixmap.height()) // 2 + 12)
+        self.enh_badge.place((self.video.width() + pixmap.width()) // 2 - 8,
+                             (self.video.height() + pixmap.height()) // 2 - 8)
+        if current:  # this picture already has the latest filter choice
+            self.enh_badge.done()
 
     # Counting ------------------------------------------------------------
+
+    def set_enhancement(self, key, on):
+        enhance.enabled[key] = on
+        self.enh_gen += 1
+        theme.settings().setValue(f"enhance/{key}", on)
+        self.shown = None  # redraw now, even if the stream is between frames
+        if self.current in self.readers or self.current in self.sessions:
+            self.enh_badge.start_busy()
+        else:
+            self.enh_badge.refresh()
+        for grid in self.findChildren(MonitorGridWindow):
+            grid.enh_badge.start_busy()
+            for tile in grid.tiles:
+                tile.last_id = None
 
     def set_model(self, name):
         self.model = name
@@ -476,6 +521,7 @@ class MainWindow(QMainWindow):
         for session in self.sessions.values():
             session.stop(timeout=2)
         StreamReader.stop_all(self.readers.values())
+        self.enh_pool.shutdown(wait=False, cancel_futures=True)
         super().closeEvent(event)
 
 

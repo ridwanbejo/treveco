@@ -12,11 +12,12 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMainWindow, QPushButton, QSizePolicy, QSplitter,
+    QListWidgetItem, QMainWindow, QProgressBar, QPushButton, QSizePolicy, QSplitter,
     QVBoxLayout, QWidget,
 )
 
 from cameras import source_of
+import enhance
 from stream import StreamReader
 
 PER_PAGE_CHOICES = [1, 2, 4, 6, 9, 12]
@@ -91,12 +92,82 @@ class Tile(QFrame):
         self.title.setText(f"{icon}  {name}")
 
     def show_frame(self, frame):
+        if any(enhance.enabled.values()):
+            # Shrink to the tile first: filtering 12 full-size streams would cost real CPU.
+            h, w = frame.shape[:2]
+            scale = min(self.video.width() / w, self.video.height() / h, 1)
+            if scale < 1:
+                frame = cv2.resize(frame, (max(1, int(w * scale)), max(1, int(h * scale))),
+                                   interpolation=cv2.INTER_AREA)
+            frame = enhance.apply(frame)
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         h, w, _ = rgb.shape
         image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888)
         # Fast scaling: with up to 12 tiles, smooth scaling costs real CPU.
         self.video.setPixmap(QPixmap.fromImage(image).scaled(
             self.video.size(), Qt.KeepAspectRatio, Qt.FastTransformation))
+
+
+class EnhanceBadge(QWidget):
+    """Chip naming the enhancement filters in use, with a busy bar while a change is being applied."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_StyledBackground)
+        self.setStyleSheet(
+            "EnhanceBadge { background: rgba(37, 125, 224, 200); border-radius: 4px; }"
+            " QLabel { color: white; font-size: 10px; font-weight: 600; background: transparent; }"
+            " QProgressBar { background: rgba(255, 255, 255, 70); border: none; border-radius: 2px; }"
+            " QProgressBar::chunk { background: white; border-radius: 2px; }")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(6, 2, 6, 2)
+        layout.setSpacing(6)
+        self.label = QLabel()
+        layout.addWidget(self.label)
+        self.bar = QProgressBar(maximum=0, textVisible=False)  # maximum 0 = busy animation
+        self.bar.setFixedSize(36, 4)
+        self.bar.hide()
+        layout.addWidget(self.bar)
+        self.pending = False
+        self.anchor = None  # (right, bottom) when floating over a video, so it grows left and up
+        # The bar only appears when the new picture is slow (>150 ms), so quick changes don't flicker.
+        self.slow = QTimer(self, singleShot=True, interval=150, timeout=self.show_bar)
+        self.give_up = QTimer(self, singleShot=True, interval=10000, timeout=self.done)  # e.g. stream down
+        self.refresh()
+
+    def refresh(self):
+        names = [enhance.LABELS[k] for k in enhance.ORDER if enhance.enabled[k]]
+        self.label.setText("Enhanced: " + " → ".join(names) if names else "Enhancements off")
+        self.setVisible(bool(names) or self.pending)
+        self.adjustSize()
+
+    def place(self, right, bottom):
+        self.anchor = (right, bottom)
+        self.move(right - self.width(), bottom - self.height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.anchor:
+            self.place(*self.anchor)
+
+    def show_bar(self):
+        self.bar.show()
+        self.adjustSize()
+
+    def start_busy(self):
+        self.pending = True
+        self.refresh()
+        self.slow.start()
+        self.give_up.start()
+
+    def done(self):
+        """Call when a picture with the current filters is on screen."""
+        if self.pending:
+            self.pending = False
+            self.slow.stop()
+            self.give_up.stop()
+            self.bar.hide()
+            self.refresh()
 
 
 class MonitorGridWindow(QMainWindow):
@@ -160,7 +231,11 @@ class MonitorGridWindow(QMainWindow):
         self.empty.setStyleSheet("color: gray;")
         right_layout.addWidget(self.empty, 1)
         self.pager = QHBoxLayout()
-        right_layout.addLayout(self.pager)
+        bottom = QHBoxLayout()  # pager in the middle, enhancement badge in the bottom-right corner
+        bottom.addLayout(self.pager, 1)
+        self.enh_badge = EnhanceBadge()
+        bottom.addWidget(self.enh_badge, 0, Qt.AlignRight | Qt.AlignVCenter)
+        right_layout.addLayout(bottom)
 
         split = QSplitter(Qt.Horizontal)
         split.addWidget(left)
@@ -315,6 +390,8 @@ class MonitorGridWindow(QMainWindow):
             if frame is not None and frame_id != tile.last_id:
                 tile.last_id = frame_id
                 tile.show_frame(frame)
+        if all(tile.last_id is not None for tile in self.tiles):
+            self.enh_badge.done()
 
     def closeEvent(self, event):
         StreamReader.stop_all(self.readers.values())
