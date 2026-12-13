@@ -157,6 +157,7 @@ Only the cameras on the current page stream.
 |---|---|
 | Switch light or dark mode | **Settings > Theme** |
 | Use a more accurate detector | **Settings > Tracking > YOLO Models** (yolo11n is default; yolo26n, yolo26s are bigger and slower) |
+| Make the video clearer | **Settings > Enhancements** (see below) |
 | Hide or show a side panel or the log | **View > CCTV List / Traffic Stats / Tracking Logs** |
 | Check all cameras again now | **View > Refresh CCTV Status** (then waits 5 minutes) |
 | See app info and library versions | **Treveco > About Treveco** |
@@ -164,6 +165,30 @@ Only the cameras on the current page stream.
 
 Your theme and model choices are remembered. A new model is used from the
 next counting session.
+
+### Make the video clearer
+
+1. Open **Settings > Enhancements**.
+2. Tick any of **Denoising**, **CLAHE** or **Unsharp Masking**. Tick again to turn it off.
+3. The change shows in the main window and the Monitor Grid.
+4. A blue **Enhanced: ...** badge lists the filters that are on, in the order
+   they run. It sits in the bottom-right corner of the video, and of the
+   Monitor Grid window. No badge means no filter is on.
+5. If a change takes a moment to show, a small loading bar appears in the
+   badge until the new picture is on screen.
+
+| Filter | What it does |
+|---|---|
+| Denoising | Smooths grainy noise but keeps edges |
+| CLAHE | Brings out detail in dark and bright areas |
+| Unsharp Masking | Makes edges crisper |
+
+The filters always run in this order: Denoising, then CLAHE, then Unsharp
+Masking. Turned-off filters are skipped and the order stays the same. Your
+choices are remembered.
+
+Enhancements only change what you see. Counting still uses the original
+video, so turning them on or off never changes a count.
 
 ### Good to know
 
@@ -200,6 +225,8 @@ next counting session.
 - `session_view.py`: the View Tracking Session window and its graphs.
 - `theme.py`: dark and light themes.
 - `grid_view.py`: the Monitor Grid window.
+- `enhance.py`: the video enhancement filters. Run `python enhance.py` for a
+  self-check of the filter order.
 - `counter.py`: `CountingSession` (detection, tracking, counting). Run
   `python counter.py` for a self-check of the counting rules.
 - `stream.py`: `StreamReader` reads a stream on a background thread, plays it
