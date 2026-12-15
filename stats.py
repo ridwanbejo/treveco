@@ -132,7 +132,8 @@ class StatsPanel(QWidget):
         self.status.setText(f" ● {state} ")
         self.status.setStyleSheet(f"color: white; background: {color}; border-radius: 8px; padding: 1px 6px;")
         self.status.setToolTip(session.error or "")
-        self.model.setText(f"◆ {session.model_name}")
+        device = getattr(session, "device", None)  # saved sessions don't have one
+        self.model.setText(f"◆ {session.model_name}" + (f" · {device.upper()}" if device else ""))
         end = session.stopped_at or datetime.now()
         duration = str(end - session.started_at).split(".")[0]
         if getattr(session, "saved", False):
@@ -228,19 +229,30 @@ class LogPanel(QWidget):
         if not new:
             return
         self.shown += len(new)
+        new = new[-self.MAX_ROWS:]  # older rows would be dropped right away anyway
         bar = self.table.verticalScrollBar()
         at_bottom = bar.value() >= bar.maximum() - 2
-        for time_, tid, vehicle, message in new:
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-            for col, value in enumerate((time_, f"#{tid}", vehicle, message)):
-                item = QTableWidgetItem(value)
-                item.setToolTip(value)
-                self.table.setItem(row, col, item)
+        # Add the batch with one row insert and one dataChanged. Per-cell signals made the
+        # view (column auto-size, macOS accessibility) walk the whole table on every cell:
+        # quadratic, so opening a long saved session froze the app.
+        model = self.table.model()
+        first = self.table.rowCount()
+        self.table.setRowCount(first + len(new))
+        model.blockSignals(True)
+        try:
+            for row, (time_, tid, vehicle, message) in enumerate(new, start=first):
+                for col, value in enumerate((time_, f"#{tid}", vehicle, message)):
+                    item = QTableWidgetItem(value)
+                    item.setToolTip(value)
+                    self.table.setItem(row, col, item)
+        finally:
+            model.blockSignals(False)
+        model.dataChanged.emit(model.index(first, 0), model.index(self.table.rowCount() - 1, 3))
+        for row in range(first, self.table.rowCount()):
             self.table.setRowHidden(row, not self._matches(row))
         extra = self.table.rowCount() - self.MAX_ROWS
-        for _ in range(max(0, extra)):
-            self.table.removeRow(0)
+        if extra > 0:
+            model.removeRows(0, extra)
         if at_bottom:  # follow new entries unless the user scrolled up
             self.table.scrollToBottom()
 
