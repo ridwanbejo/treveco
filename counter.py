@@ -46,6 +46,14 @@ def truck_kind(area, thresholds):
     return "large trucks"
 
 
+def gpu_device():
+    """Torch name of this machine's GPU: Apple Silicon (MPS), NVIDIA (CUDA), or None."""
+    import torch  # already loaded by ultralytics; imported here to keep startup fast
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cuda:0" if torch.cuda.is_available() else None
+
+
 class Track:
     def __init__(self, x, y):
         self.first = (x, y)
@@ -66,7 +74,7 @@ class Track:
 
 class CountingSession:
     def __init__(self, camera, url, reader, incoming=(0, 1),
-                 truck_thresholds=(0.015, 0.05), model="yolo11n.pt",
+                 truck_thresholds=(0.015, 0.05), model="yolo11n.pt", device="cpu",
                  min_move=0.08, min_frames=3, moving_speed=0.015):
         self.camera = camera
         self.url = url
@@ -74,6 +82,7 @@ class CountingSession:
         self.incoming = incoming
         self.truck_thresholds = truck_thresholds
         self.model_name = model
+        self.device = device  # "cpu" or "gpu"; becomes "cpu" if no GPU is found
         self.min_move = min_move  # fraction of the frame diagonal
         self.min_frames = min_frames
         self.moving_speed = moving_speed  # fraction of diagonal per ~0.5 s
@@ -122,6 +131,7 @@ class CountingSession:
             return {
                 "camera": self.camera,
                 "model": self.model_name,
+                "device": self.device,
                 "url": self.url,
                 "started_at": self.started_at.isoformat(timespec="seconds"),
                 "stopped_at": self.stopped_at.isoformat(timespec="seconds") if self.stopped_at else None,
@@ -137,6 +147,9 @@ class CountingSession:
         try:
             from ultralytics import YOLO  # slow import; keep it off the UI thread
             model = YOLO(self.model_name)
+            torch_device = gpu_device() if self.device == "gpu" else "cpu"
+            if torch_device is None:
+                self.device, torch_device = "cpu", "cpu"
         except Exception as e:  # noqa: BLE001 - shown in the sidebar
             self.error = f"Could not load detector: {e}"
             self._running = False
@@ -152,7 +165,7 @@ class CountingSession:
             last_id = frame_id
             frame_no += 1
             try:
-                result = model.track(frame, persist=True, classes=list(COCO),
+                result = model.track(frame, persist=True, classes=list(COCO), device=torch_device,
                                      tracker="bytetrack.yaml", verbose=False)[0]
             except Exception as e:  # noqa: BLE001
                 self.error = f"Detection failed: {e}"

@@ -30,6 +30,8 @@ from stream import StreamReader, check_stream
 
 STATUS_COLORS = {True: "#2e9d4f", False: "#d93025", None: "#a1a1a6"}  # active, inactive, not checked yet
 CHECK_EVERY = 3600  # seconds between status rounds: each camera is asked about once an hour
+DEVICES = {"cpu": "CPU", "gpu": "GPU (Apple Silicon or NVIDIA)",
+           "both": "Both: split counting sessions between CPU and GPU"}
 CHECK_GAP = 0.5     # seconds between two requests, one at a time, so the servers never see a burst
 # Detector for counting: COCO-trained, so all share the same vehicle classes.
 # Ultralytics downloads a model the first time it's used (yolo26 needs ultralytics >= 8.4).
@@ -190,7 +192,8 @@ class MainWindow(QMainWindow):
             themes.addAction(action)
             theme_menu.addAction(action)
 
-        model_menu = settings_menu.addMenu("T&racking").addMenu("YOLO Models")
+        tracking_settings = settings_menu.addMenu("T&racking")
+        model_menu = tracking_settings.addMenu("YOLO Models")
         models = QActionGroup(self)
         self.model = theme.settings().value("model", DEFAULT_MODEL)
         if self.model not in MODELS:
@@ -201,6 +204,17 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _=False, n=name: self.set_model(n))
             models.addAction(action)
             model_menu.addAction(action)
+
+        device_menu = tracking_settings.addMenu("Run Detection On")
+        devices = QActionGroup(self)
+        self.device = theme.settings().value("device", "cpu")
+        if self.device not in DEVICES:
+            self.device = "cpu"
+        for key, label in DEVICES.items():
+            action = QAction(label, self, checkable=True, checked=key == self.device)
+            action.triggered.connect(lambda _=False, k=key: self.set_device(k))
+            devices.addAction(action)
+            device_menu.addAction(action)
 
         enhance_menu = settings_menu.addMenu("&Enhancements")
         for key in enhance.ORDER:  # menu order = the order the filters are applied
@@ -407,11 +421,26 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "YOLO model", f"Counting that is already running keeps its model.\n"
                                     f"{name} will be used the next time you start counting.")
 
+    def set_device(self, key):
+        self.device = key
+        theme.settings().setValue("device", key)
+        if any(s.alive for s in self.sessions.values()):  # a running detector keeps its device
+            QMessageBox.information(self, "Run Detection On", "Counting that is already running keeps its "
+                                    f"device.\n{DEVICES[key]} is used the next time you start counting.")
+
+    def next_device(self):
+        """CPU or GPU for a new counting session. Both: whichever runs fewer sessions now, GPU first."""
+        if self.device != "both":
+            return self.device
+        busy = [s.device for s in self.sessions.values() if s.alive]
+        return "gpu" if busy.count("gpu") <= busy.count("cpu") else "cpu"
+
     def start_counting(self):
         name = self.current
         cam = self.cameras[name]
         self.sessions[name] = CountingSession(name, cam["url"], self.readers[name],
-                                              incoming=cam.get("incoming", (0, 1)), model=self.model).start()
+                                              incoming=cam.get("incoming", (0, 1)), model=self.model,
+                                              device=self.next_device()).start()
         self.show_busy("start", self.sessions[name], f"Starting tracking...\nLoading the vehicle detector "
                        f"{self.model} (downloads {MODELS[self.model]} the first time).")
         self.update_stats()

@@ -157,6 +157,7 @@ Only the cameras on the current page stream.
 |---|---|
 | Switch light or dark mode | **Settings > Theme** |
 | Use a more accurate detector | **Settings > Tracking > YOLO Models** (yolo11n is default; yolo26n, yolo26s are bigger and slower) |
+| Run detection on the GPU | **Settings > Tracking > Run Detection On**: CPU (default), GPU (Apple Silicon or NVIDIA), or Both (counting sessions are split between CPU and GPU). Applies the next time you start counting |
 | Make the video clearer | **Settings > Enhancements** (see below) |
 | Hide or show a side panel or the log | **View > CCTV List / Traffic Stats / Tracking Logs** |
 | Check all cameras again now | **View > Refresh CCTV Status** (then waits 5 minutes) |
@@ -240,5 +241,6 @@ video, so turning them on or off never changes a count.
   connection. The app opens a fresh connection for each video chunk to avoid
   this, and reconnects on its own if the stream still breaks.
 - About 40 seconds of delay behind live is normal for these HLS streams.
-- Video gets choppy while counting: detection runs on the CPU, so the boxes
-  update as fast as your computer can detect.
+- Video gets choppy while counting: detection runs on the CPU by default, so
+  the boxes update as fast as your computer can detect. Choose GPU in
+  **Settings > Tracking > Run Detection On** (about 3x faster on an M3 Pro).
