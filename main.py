@@ -29,7 +29,7 @@ from stats import LogPanel, SavedSession, StatsPanel
 from stream import StreamReader, check_stream
 
 STATUS_COLORS = {True: "#2e9d4f", False: "#d93025", None: "#a1a1a6"}  # active, inactive, not checked yet
-CHECK_EVERY = 3600  # seconds between status rounds: each camera is asked about once an hour
+STATUS_TTL = 6 * 3600  # seconds a camera's status is trusted before it is checked again
 DEVICES = {"cpu": "CPU", "gpu": "GPU (Apple Silicon or NVIDIA)",
            "both": "Both: split counting sessions between CPU and GPU"}
 CHECK_GAP = 0.5     # seconds between two requests, one at a time, so the servers never see a burst
@@ -72,7 +72,12 @@ class MainWindow(QMainWindow):
         self.sessions = {}  # camera -> latest CountingSession
         self.shown = None   # (source, frame id) last drawn
         self.busy = None    # (dialog, "start"/"stop", session) while a popup shows
-        self.status = {name: (None, "checking...") for name in cameras}  # name -> (active, detail)
+        self.status = {name: (None, "not checked yet: choose its source to check it")
+                       for name in cameras}  # name -> (active, detail)
+        self.checked_at = {}   # name -> time.monotonic() of the last check; kept in memory only
+        self.check_source = None  # sources whose cameras get checked: the main window's ...
+        self.grid_source = None   # ... and the Monitor Grid's (set by the grid)
+        self.wake = threading.Event()  # set to make the checker re-plan now
         self.shown_status = {}
         self.cam_filter = "all"
 
@@ -238,7 +243,6 @@ class MainWindow(QMainWindow):
         self.update_status_dots()
         self.check_source = self.source.currentData()
         self.grid_readers = {}  # streams the Monitor Grid has open (it sets this)
-        self.wake = threading.Event()
         threading.Thread(target=self._check_cameras, daemon=True).start()
 
         first = self.buttons.buttons()[0]
@@ -257,23 +261,38 @@ class MainWindow(QMainWindow):
         self.status[name] = (active, f"{detail} (checked {datetime.now():%H:%M:%S})")
         return asked
 
+    def _in_checked_sources(self, name):
+        sources = {self.check_source, self.grid_source}
+        return ALL_SOURCES in sources or source_of(self.cameras[name]) in sources
+
     def _check_cameras(self):
-        """Background loop (daemon thread, so quitting never waits for it): check
-        the cameras one at a time with a pause between cameras, then rest an
-        hour or until View > Refresh CCTV Status. The camera on screen goes first."""
+        """Background loop (daemon thread, so quitting never waits for it). Checks only
+        the cameras of the source chosen in the main window or the Monitor Grid, one at
+        a time with a pause between cameras. A result is kept for 6 hours, so switching
+        back to a source asks nothing again. The camera on screen goes first."""
         while True:
             self.wake.clear()
-            # Camera on screen first, then the chosen source, then the rest, so the
-            # dots you're looking at turn right first (a full round takes minutes).
-            source = self.check_source  # plain copy: Qt widgets are not read from this thread
-            names = sorted(self.cameras, key=lambda n: (
-                n != self.current, source not in (ALL_SOURCES, source_of(self.cameras[n]))))
-            for name in names:
+            now = time.monotonic()
+            due = [n for n in self.cameras if self._in_checked_sources(n)
+                   and now - self.checked_at.get(n, -STATUS_TTL) >= STATUS_TTL]
+            due.sort(key=lambda n: n != self.current)
+            for name in due:
+                if self.wake.is_set():
+                    break  # source changed or refresh asked: plan again
                 if self._check_one(name):
                     time.sleep(CHECK_GAP)
-            self.wake.wait(CHECK_EVERY)
+                self.checked_at[name] = time.monotonic()
+            else:
+                self.wake.wait(60)  # then look again for results older than 6 hours
+
+    def source_chosen(self):
+        """A Source dropdown changed: check that source's cameras that aren't fresh."""
+        self.wake.set()
 
     def refresh_status(self):
+        for name in self.cameras:  # forget the cached results of the chosen source(s)
+            if self._in_checked_sources(name):
+                self.checked_at.pop(name, None)
         self.wake.set()
         self.refresh_action.setEnabled(False)  # cooldown, so it can't be used to hammer the servers
         QTimer.singleShot(REFRESH_COOLDOWN * 1000, lambda: self.refresh_action.setEnabled(True))
@@ -286,7 +305,7 @@ class MainWindow(QMainWindow):
 
     def status_text(self, name):
         active, detail = self.status[name]
-        return f"{name}\n{ {True: 'Active', False: 'Inactive', None: 'Checking'}[active] }: {detail}"
+        return f"{name}\n{ {True: 'Active', False: 'Inactive', None: 'Not checked'}[active] }: {detail}"
 
     def show_about(self):
         QMessageBox.about(self, f"About {APP_NAME}", about_html())
@@ -342,7 +361,10 @@ class MainWindow(QMainWindow):
     def filter_cameras(self, _text=None):
         words = self.search.text().lower().split()
         wanted = {"all": None, "active": True, "inactive": False}[self.cam_filter]
-        source = self.check_source = self.source.currentData()
+        source = self.source.currentData()
+        if source != self.check_source:
+            self.check_source = source
+            self.source_chosen()
         shown = 0
         for btn in self.buttons.buttons():
             name = btn.property("camera")
@@ -355,7 +377,7 @@ class MainWindow(QMainWindow):
         states = [st[0] for n, st in self.status.items()
                   if source in (ALL_SOURCES, source_of(self.cameras[n]))]
         self.count_label.setText(f"{shown} shown · {states.count(True)} active · "
-                                 f"{states.count(False)} inactive · {states.count(None)} checking")
+                                 f"{states.count(False)} inactive · {states.count(None)} not checked")
 
     def update_frame(self):
         if self.enh_job is not None:  # a frame is being enhanced on the worker thread

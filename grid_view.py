@@ -206,6 +206,8 @@ class MonitorGridWindow(QMainWindow):
         self.source = QComboBox()
         fill_combo(self.source, ALL_SOURCES, [source_of(c) for c in self.main.cameras.values()], DEFAULT_SOURCE)
         self.source.currentIndexChanged.connect(self.source_changed)
+        self.main.grid_source = self.source.currentData()
+        self.main.source_chosen()
         bar.addWidget(self.source)
         bar.addSpacing(12)
         bar.addWidget(QLabel("Group:"))
@@ -284,6 +286,8 @@ class MonitorGridWindow(QMainWindow):
         fill_combo(self.group, ALL_GROUPS, [group_of(n) for n in self.main.cameras if self.in_source(n)])
 
     def source_changed(self):
+        self.main.grid_source = self.source.currentData()  # its cameras get status checks too
+        self.main.source_chosen()
         self.fill_groups()
         self.search_changed()
 
@@ -397,6 +401,7 @@ class MonitorGridWindow(QMainWindow):
         StreamReader.stop_all(self.readers.values())
         self.readers.clear()
         self.main.grid_readers = {}
+        self.main.grid_source = None
         super().closeEvent(event)
 
 
