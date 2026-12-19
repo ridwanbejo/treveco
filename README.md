@@ -4,9 +4,11 @@ Treveco is a Python desktop app that watches live HLS CCTV streams and counts
 the vehicles passing by. Pick a camera, start counting, and it detects,
 tracks and counts every moving vehicle, split by type and by direction.
 
-Cameras: 522 public city CCTVs from five Bandung-area sites (Pelindung
-Bandung, ATCS Dishub Kota Bandung, Dishub Kabupaten Bandung, ATCS Bandung
-Barat and Smart City Cimahi), listed in `cameras.py`.
+Cameras: 539 public city CCTVs from six sites, listed in `cameras.py`:
+
+- Bandung area (522): Pelindung Bandung, ATCS Dishub Kota Bandung, Dishub
+  Kabupaten Bandung, ATCS Bandung Barat and Smart City Cimahi.
+- South Kalimantan (17): Kota Banjarmasin (`atcs.banjarmasinkota.go.id`).
 
 ## Features
 
@@ -102,7 +104,9 @@ The dot before a camera name shows its status:
 - 🔴 Red: offline
 - ⚪ Gray: not checked yet
 
-Hover over a camera to see when it was last checked and why.
+Only the cameras of the source you pick are checked (in the main window or the
+Monitor Grid). Each result is kept for 6 hours, so switching back to a source
+doesn't check it again. Hover over a camera to see when it was last checked and why.
 
 ### Watch a camera
 
@@ -160,7 +164,7 @@ Only the cameras on the current page stream.
 | Run detection on the GPU | **Settings > Tracking > Run Detection On**: CPU (default), GPU (Apple Silicon or NVIDIA), or Both (counting sessions are split between CPU and GPU). Applies the next time you start counting |
 | Make the video clearer | **Settings > Enhancements** (see below) |
 | Hide or show a side panel or the log | **View > CCTV List / Traffic Stats / Tracking Logs** |
-| Check all cameras again now | **View > Refresh CCTV Status** (then waits 5 minutes) |
+| Check the chosen source's cameras again now | **View > Refresh CCTV Status** (then waits 5 minutes) |
 | See app info and library versions | **Treveco > About Treveco** |
 | Quit | **File > Exit** (Cmd+Q / Ctrl+Q) |
 
@@ -193,8 +197,8 @@ video, so turning them on or off never changes a count.
 
 ### Good to know
 
-- The app checks camera status in the background, one camera every half
-  second, then rests an hour, so the camera servers aren't flooded.
+- The app checks camera status in the background, only for the chosen source,
+  one camera every half second, so the camera servers aren't flooded.
 - Video runs about 40 seconds behind real time. That's normal for these streams.
 
 ## How counting works
@@ -219,7 +223,7 @@ video, so turning them on or off never changes a count.
 
 ## Files
 
-- `cameras.py`: the `CAMERAS` list (522 cameras: name, stream URL and
+- `cameras.py`: the `CAMERAS` list (539 cameras: name, stream URL and
   incoming direction). Add, remove or rename cameras here.
 - `main.py`: the window and menus; imports `CAMERAS` from `cameras.py`.
 - `stats.py`: the right sidebar (stats panel and tracking log).

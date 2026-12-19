@@ -1,5 +1,7 @@
 """CCTV cameras of Bandung and around: Pelindung, ATCS Dishub Kota Bandung,
-Dishub Kabupaten Bandung, ATCS Kabupaten Bandung Barat and Kota Cimahi.
+Dishub Kabupaten Bandung, ATCS Kabupaten Bandung Barat and Kota Cimahi,
+plus Kota Banjarmasin (South Kalimantan). Kota Banjarbaru was left out: its
+stream server refuses any request that doesn't come from its own website.
 
 Taken from the site's camera feed https://pelindung.bandung.go.id:8443/api/cek
 on 12 Dec 2026: 436 cameras. Seven addresses had typos on the site
@@ -26,6 +28,8 @@ KBB = "https://atcs-dishubkbb.urbanaccess.net/memfs/"
 KBB_SITE = "https://atcs.bandungbaratkab.go.id"
 CIMAHI = "https://demo-cctv.cimahikota.go.id/rtc/api/stream.m3u8?src="
 CIMAHI_SITE = "https://smartcity.cimahikota.go.id/cctv"
+BJM = "https://atcs.banjarmasinkota.go.id/stream/"
+BJM_SITE = "https://atcs.banjarmasinkota.go.id"
 
 CAMERAS = {
     'Cicadas - Cikutra 01': {"url": BASE + 'HIKSVISION/cicadasstyusup.m3u8', "incoming": (0, 1), "pelindung.bandung.go.id": SITE},
@@ -557,6 +561,24 @@ CAMERAS = {
     'Jl Raden Demang Hardja Kusuma (Bunderan Pemkot) 2': {"url": CIMAHI + '122', "incoming": (0, 1), "smartcity.cimahikota.go.id": CIMAHI_SITE},
     'Jl Raden Demang Hardja Kusuma (Bunderan Pemkot) 1': {"url": CIMAHI + '123', "incoming": (0, 1), "smartcity.cimahikota.go.id": CIMAHI_SITE},
     'Jl. Kolonel Masturi (Simpang Citeureup)': {"url": CIMAHI + '133', "incoming": (0, 1), "smartcity.cimahikota.go.id": CIMAHI_SITE},
+    # Kota Banjarmasin (atcs.banjarmasinkota.go.id/api/public/cameras): all 17 live on 13 Dec 2026.
+    'U-Turn Jalan A Yani KM 5': {"url": BJM + 'u_turn_jalan_a_yani_km_5/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang A Yani - Pramuka KM 6': {"url": BJM + 'simpang_a_yani_pramuka_km_6/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Jalan A Yani KM 3 (Depan PDAM)': {"url": BJM + 'jalan_a_yani_km_3/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang A Yani Gatot / Fly Over KM 3': {"url": BJM + 'simpang_a_yani_gatot_fly_over_km_3/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Jalan Gubernur Soebardjo Jembatan Tatah Bangkal Keluar Kota': {"url": BJM + 'jalan_gubernur_soebardjo_jembatan_tatah_bangkal_keluar_kota/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Sultan Adam - Sungai Andai': {"url": BJM + 'simpang_sultan_adam_sungai_andai/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Veteran - Gatot': {"url": BJM + 'simpang_veteran_gatot/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Mulawarman': {"url": BJM + 'simpang_mulawarman/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Cemara': {"url": BJM + 'simpang_cemara/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'U-Turn A Yani KM 2': {"url": BJM + 'u_turn_a_yani_km_2/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Jembatan Sungai Andai': {"url": BJM + 'jembatan_sungai_andai/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Jalan Gubernur Soebardjo Jembatan Tatah Bangkal Masuk Kota': {"url": BJM + 'jalan_gubernur_soebardjo_jembatan_tatah_bangkal_masuk_kota/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Gerilya': {"url": BJM + 'simpang_gerilya/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Kol. Sugiono': {"url": BJM + 'simpang_kol_sugiono/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang 3 Piston Jembatan Merdeka': {"url": BJM + 'simpang_3_piston_jembatan_merdeka/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang RK Ilir / Teluk Tiram Darat': {"url": BJM + 'simpang_rk_ilir_teluk_tiram_darat/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
+    'Simpang Kamboja': {"url": BJM + 'simpang_kamboja/index.m3u8', "incoming": (0, 1), "atcs.banjarmasinkota.go.id": BJM_SITE},
 }
 
 
